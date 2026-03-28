@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faceit Hockey Ice Elite</title>
+    <style>
+        :root {
+            --orange: #ff5500;
+            --red: #ff0000;
+            --bg: #05080a;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        body {
+            background-color: var(--bg);
+            background-image: radial-gradient(circle at 50% 0%, #1a252b 0%, #05080a 70%);
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        /* АНИМАЦИЯ СНЕГА */
+        #snow-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .app-container { position: relative; z-index: 10; max-width: 500px; margin: 0 auto; padding-bottom: 50px; }
+
+        /* ШАПКА */
+        .header {
+            position: sticky; top: 0;
+            background: rgba(5, 8, 10, 0.85);
+            backdrop-filter: blur(20px);
+            padding: 15px;
+            border-bottom: 1px solid var(--border);
+            z-index: 100;
+        }
+
+        .tabs {
+            display: flex; background: #000; border-radius: 14px;
+            padding: 4px; margin-bottom: 15px; border: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            flex: 1; padding: 12px; border: none; background: none;
+            color: #64748b; font-weight: 800; cursor: pointer;
+            border-radius: 10px; font-size: 12px; transition: 0.3s;
+            text-transform: uppercase;
+        }
+
+        .tab-btn.active { background: var(--orange); color: #fff; box-shadow: 0 5px 15px rgba(255, 85, 0, 0.3); }
+
+        .search {
+            width: 100%; background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border); border-radius: 12px;
+            padding: 12px 15px; color: #fff; outline: none; box-sizing: border-box;
+        }
+
+        /* КАРТОЧКИ */
+        .player-card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 15px;
+            margin: 10px 15px;
+            display: flex;
+            align-items: center;
+            transition: 0.3s;
+        }
+
+        .lvl-10-card { border-left: 5px solid var(--red); background: linear-gradient(90deg, rgba(255,0,0,0.1), transparent); }
+
+        .rank-pos { width: 40px; font-weight: 900; color: rgba(255,255,255,0.1); font-size: 20px; }
+        .info { flex-grow: 1; }
+        .name { display: flex; align-items: center; font-weight: 700; font-size: 17px; }
+
+        /* ИКОНКИ ТОПОВ */
+        .icon-top { font-size: 20px; margin-left: 10px; }
+        .fire { animation: burn 0.5s infinite alternate; filter: drop-shadow(0 0 5px orange); }
+        @keyframes burn { from { transform: scale(1); } to { transform: scale(1.2); } }
+
+        .elo-val { color: var(--orange); font-weight: 800; font-size: 13px; }
+
+        .lvl-box {
+            width: 42px; height: 42px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 22px;
+        }
+        .lvl-10 { background: var(--red); box-shadow: 0 0 15px var(--red); }
+        .lvl-4 { background: #ffca28; color: #000; }
+        .lvl-1 { background: #fff; color: #000; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<canvas id="snow-canvas"></canvas>
+
+<div class="header">
+    <div class="tabs">
+        <button class="tab-btn active" id="t1" onclick="tab('lead')">Таблица топа</button>
+        <button class="tab-btn" id="t2" onclick="tab('maj')">Итоги мажора</button>
+    </div>
+    <input type="text" id="sInput" class="search" placeholder="Поиск игрока..." onkeyup="draw()">
+</div>
+
+<div class="app-container">
+    <div id="sec-lead">
+        <h2 style="text-align:center; font-size:12px; color:var(--orange); letter-spacing:2px; margin-top:20px;">ТАБЛИЦА ТОПА ФЕЙСИТ ХОККЕЙ</h2>
+        <div id="list"></div>
+    </div>
+
+    <div id="sec-maj" class="hidden">
+        <div style="background:var(--glass); border:1px solid var(--orange); margin:20px; padding:40px; border-radius:24px; text-align:center;">
+            <div style="font-size:60px;">🏆</div>
+            <h3 style="color:#ffca28; font-size:30px; margin:10px 0;">VITALITY</h3>
+            <p style="color:#64748b;">CHAMPIONS 2025</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ТВОИ 50 ИГРОКОВ (ЗАПОЛНЯЙ ЗДЕСЬ)
+    const players = [
+        { n: "Player_1", e: 0 }, // ТОП 1 - ОГОНЬ
+        { n: "Esok01-skill", e: 4033 },     // ТОП 2 - КУБОК
+        { n: "raretuioh", e: 3033 },      // ТОП 3 - ЕЛКА
+        { n: "Esok02-skill", e: 800 },
+        { n: "Player_5", e: 0 },
+        { n: "Player_6", e: 0 },
+        { n: "Player_7", e: 0 },
+        { n: "Player_8", e: 0 },
+        { n: "Player_9", e: 0 }, { n: "Player_10", e: 0 }, { n: "Player_11", e: 0 }, { n: "Player_12", e: 0 }, { n: "Player_13", e: 0 }, { n: "Player_14", e: 0 }, { n: "Player_15", e: 0 }, { n: "Player_16", e: 0 }, { n: "Player_17", e: 0 }, { n: "Player_18", e: 0 }, { n: "Player_19", e: 0 }, { n: "Player_20", e: 0 }, { n: "Player_21", e: 0 }, { n: "Player_22", e: 0 }, { n: "Player_23", e: 0 }, { n: "Player_24", e: 0 }, { n: "Player_25", e: 0 }, { n: "Player_26", e: 0 }, { n: "Player_27", e: 0 }, { n: "Player_28", e: 0 }, { n: "Player_29", e: 0 }, { n: "Player_30", e: 0 }, { n: "Player_31", e: 0 }, { n: "Player_32", e: 0 }, { n: "Player_33", e: 0 }, { n: "Player_34", e: 0 }, { n: "Player_35", e: 0 }, { n: "Player_36", e: 0 }, { n: "Player_37", e: 0 }, { n: "Player_38", e: 0 }, { n: "Player_39", e: 0 }, { n: "Player_40", e: 0 }, { n: "Player_41", e: 0 }, { n: "Player_42", e: 0 }, { n: "Player_43", e: 0 }, { n: "Player_44", e: 0 }, { n: "Player_45", e: 0 }, { n: "Player_46", e: 0 }, { n: "Player_47", e: 0 }, { n: "Player_48", e: 0 }, { n: "Player_49", e: 0 }, { n: "Player_50", e: 0 }
+    ];
+
+    function draw() {
+        const q = document.getElementById('sInput').value.toLowerCase();
+        const list = document.getElementById('list');
+        list.innerHTML = "";
+        const sorted = [...players].sort((a,b) => b.e - a.e);
+
+        sorted.forEach((p, i) => {
+            if(!p.n.toLowerCase().includes(q)) return;
+            const lvl = p.e >= 15000 ? 10 : (p.e >= 3000 ? 4 : 1);
+            let icon = "";
+            if(i === 0) icon = '<span class="icon-top fire">🔥</span>';
+            if(i === 1) icon = '<span class="icon-top">🏆</span>';
+            if(i === 2) icon = '<span class="icon-top">🎄</span>';
+
+            list.innerHTML += `
+                <div class="player-card ${lvl === 10 ? 'lvl-10-card' : ''}">
+                    <div class="rank-pos">#${i+1}</div>
+                    <div class="info">
+                        <div class="name">${p.n} ${icon}</div>
+                        <div class="elo-val">${p.e.toLocaleString()} ELO</div>
+                    </div>
+                    <div class="lvl-box lvl-${lvl}">${lvl}</div>
+                </div>`;
+        });
+    }
+
+    function tab(v) {
+        document.getElementById('sec-lead').classList.toggle('hidden', v !== 'lead');
+        document.getElementById('sec-maj').classList.toggle('hidden', v !== 'maj');
+        document.getElementById('sInput').classList.toggle('hidden', v !== 'lead');
+        document.getElementById('t1').classList.toggle('active', v === 'lead');
+        document.getElementById('t2').classList.toggle('active', v === 'maj');
+    }
+
+    // ЛОГИКА СНЕГА
+    const canvas = document.getElementById('snow-canvas');
+    const ctx = canvas.getContext('2d');
+    let flakes = [];
+    function initSnow() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        flakes = [];
+        for(let i=0; i<100; i++) flakes.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: Math.random()*3+1, d: Math.random()+0.5});
+    }
+    function updateSnow() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        flakes.forEach(f => {
+            ctx.moveTo(f.x, f.y);
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI*2, true);
+            f.y += f.d;
+            if(f.y > canvas.height) f.y = -10;
+        });
+        ctx.fill();
+        requestAnimationFrame(updateSnow);
+    }
+    window.onresize = initSnow;
+    initSnow(); updateSnow(); draw();
+</script>
+</body>
+</html>
